@@ -1,6 +1,7 @@
 ﻿using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Threading.Tasks.Dataflow;
 
 namespace Subway;
 
@@ -26,6 +27,65 @@ class Extractor
         {"N12", "D43"},
         {"R09", "718"}
     };
+
+    public static List<Dictionary<string, string>> Walks = new List<Dictionary<string, string>>();
+
+    Dictionary<string, string> walk1 = new Dictionary<string, string>()
+        {
+        {"startStation", "207"},
+        {"endStation", "215"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk2 = new Dictionary<string, string>()
+        {
+        {"startStation", "sf"},
+        {"endStation", "bs"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk3 = new Dictionary<string, string>()
+        {
+        {"startStation", "qbro"},
+        {"endStation", "qpala"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk4 = new Dictionary<string, string>()
+        {
+        {"startStation", "hoyt"},
+        {"endStation", "nevins"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk5 = new Dictionary<string, string>()
+        {
+        {"startStation", "96"},
+        {"endStation", "96"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk6 = new Dictionary<string, string>()
+        {
+        {"startStation", "96"},
+        {"endStation", "86"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk7 = new Dictionary<string, string>()
+        {
+        {"startStation", "east"},
+        {"endStation", "wake"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk8 = new Dictionary<string, string>()
+        {
+        {"startStation", "nor"},
+        {"endStation", "wood"},
+        {"time", "30"}
+        };
+    Dictionary<string, string> walk9 = new Dictionary<string, string>()
+        {
+        {"startStation", "155"},
+        {"endStation", "harlem"},
+        {"time", "30"}
+        };
+
+    
 
     List<Dictionary<string, string>> ReadCSV(string fileName)
     {
@@ -57,6 +117,8 @@ class Extractor
     {
         var stopMap = Stops.ToDictionary(x => x["stop_id"], x => x["parent_station"] == "" ? x["stop_id"] : x["parent_station"]);
 
+        var directions = Trips.ToDictionary(x => x["trip_id"], x => x["direction_id"]);
+
         var noTransferStops = GetNoTransferStops(stopMap);
 
         var transitions = new List<Transition>();
@@ -64,13 +126,18 @@ class Extractor
         var trips = StopTimes.GroupBy(x => x["trip_id"]).Select(g => g.OrderBy(x => int.Parse(x["stop_sequence"])).ToList());
         foreach (var trip in trips)
         {
+            foreach(var stop in trip)
+            {
+                stop.Add("direction", directions[stop["trip_id"]]);
+            }
+
             var tripTransitions = GetTripTransitions(trip, stopMap);
             //RemoveNoTransferTransitions(tripTransitions, noTransferStops);
             RemoveInvalidTimeTransitions(tripTransitions);
             RemoveStatenIslandTransitions(tripTransitions);
             var transferTransitions = GetTransferTransitions(tripTransitions, stopMap);
-            //AddStopNames(tripTransitions);
-            //AddStopNames(transferTransitions);
+            AddStopNames(tripTransitions);
+            AddStopNames(transferTransitions);
             transitions.AddRange(tripTransitions);
             transitions.AddRange(transferTransitions);
         }
@@ -138,8 +205,8 @@ class Extractor
     {
         foreach (var transition in transitions)
         {
-            transition.StartStation = Stops.Where(x => x["stop_id"] == transition.StartStation).Single()["stop_name"];
-            transition.EndStation = Stops.Where(x => x["stop_id"] == transition.EndStation).Single()["stop_name"];
+            transition.StartStationName = Stops.Where(x => x["stop_id"] == transition.StartStation).Single()["stop_name"];
+            transition.EndStationName = Stops.Where(x => x["stop_id"] == transition.EndStation).Single()["stop_name"];
             //int i = 0;
             //while(i < transition.PassedStations.Count)
             //{
@@ -216,6 +283,11 @@ class Extractor
                     EndTime = ParseDateTime(day, stop["arrival_time"]),
                     Route = routeName,
                 };
+                if(stop["direction"] == "1")
+                {
+                    transition.StartTime = transition.StartTime + (new TimeSpan(0, 0, 0, 1));
+                    transition.EndTime = transition.EndTime + (new TimeSpan(0, 0, 0, 1));
+                }
                 transitions.Add(transition);
             }
         }
