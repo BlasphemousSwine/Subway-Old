@@ -1,6 +1,7 @@
-﻿using System.Diagnostics;
-using System.Windows.Input;
+﻿using System;
+using System.Diagnostics;
 using System.Text.Json;
+using System.Windows.Input;
 
 namespace Subway;
 
@@ -68,11 +69,21 @@ class Program
                 }
             }
 
-            if(transition.Route == testTransition.Route)
+            if (testTransition.Route == "Transfer")
             {
-                Console.SetCursorPosition(0, Console.CursorTop);
+                Console.WriteLine($"{testTransition.StartTime}: {testTransition.Route} to {testTransition.EndStationName} ({testTransition.EndStation})");
             }
-            Console.WriteLine($"{testTransition.StartTime}: {testTransition.Route} to {testTransition.EndStationName}");
+            else if(transition.tripID == testTransition.tripID)
+            {
+                string pos = $"{transition.StartTime}: {testTransition.Route} to ";
+                int i = pos.Length;
+                Console.SetCursorPosition(i, Console.CursorTop - 1);
+                Console.WriteLine($"{testTransition.EndStationName}" + new string(' ', Console.WindowWidth - $"{testTransition.StartTime}: {testTransition.Route} to {testTransition.EndStationName}".Length));
+            }
+            else
+            {
+                Console.WriteLine($"{testTransition.StartTime}: {testTransition.Route} to {testTransition.EndStationName}");
+            }
 
             lastTestTransition = testTransition;
 
@@ -81,9 +92,12 @@ class Program
 
         result.Transitions.RemoveAt(result.Transitions.Count - 1);
         --Visits[transition.EndStation];
+        var lastTransition = result.Transitions[result.Transitions.Count - 1];
+        //string cursorPos = $"{transition.StartTime}: {lastTransition.Route} to ";
+        //int index = cursorPos.Length;
         Console.SetCursorPosition(0, Console.CursorTop - 1);
-        Console.Write(new string(' ', Console.WindowWidth));
-        Console.SetCursorPosition(0, Console.CursorTop);
+        //Console.WriteLine($"{lastTransition.EndStationName}" + new string(' ', Console.WindowWidth - $"{lastTransition.StartTime}: {lastTransition.Route} to {lastTransition.EndStationName}".Length));
+        Console.WriteLine($"{lastTransition.StartTime}: {lastTransition.Route} to {lastTransition.EndStationName}" + new string(' ', Console.WindowWidth - $"{lastTransition.StartTime}: {lastTransition.Route} to {lastTransition.EndStationName}".Length));
         if (Visits[transition.EndStation] == 0)
             --TotalVisits;
     }
@@ -99,10 +113,10 @@ class Program
         var transitions = JsonSerializer.Deserialize<List<Transition>>(data);
         var program = new Program { Transitions = transitions.GroupBy(x => x.StartStation).ToDictionary(g => g.Key, g => g.ToList().OrderBy(x => x.StartTime).ToList()) };
 
-        var result = new Result { StartStation = "H15", StartTime = DateTime.Parse("2025-08-11 04:01 AM") };
+        var result = new Result { StartStation = "H15", StartTime = DateTime.Parse("2025-08-11 05:0 AM") };
         Console.WriteLine($"Start at {result.StartStation} at {result.StartTime}");
         Console.WriteLine($"2025-08-11 04:01 AM: S - Rockaway Park Shuttle to H14");
-        Transition startTransition = new Transition{StartStation = "H15", StartTime = DateTime.Parse("2025-08-11 04:01 AM"), EndStation = "H14", EndTime = DateTime.Parse("2025-08-11 04:03 AM"), Route = "S - Rockaway Park Shuttle"};
+        Transition startTransition = new Transition{StartStation = "H15", StartTime = DateTime.Parse("2025-08-11 05:00 AM"), EndStation = "H14", EndTime = DateTime.Parse("2025-08-11 05:02 AM"), Route = "S - Rockaway Park Shuttle"};
         program.TryRoute(startTransition, result);
         Console.WriteLine($"{program.Results.Count} results");
         //Console.WriteLine(string.Join("\n", program.Results.Select(result => $"{result.Duration}: {string.Join(" => ", result.Transitions.Select(t => $"{t.EndStation}: {t.EndTime}"))}")));
